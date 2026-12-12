@@ -339,6 +339,26 @@
             margin-top: 12px
         }
 
+        .question-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, #eef2ff, #e3e9ff);
+            color: #384eb0;
+            font-weight: 700;
+            font-size: 13px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            letter-spacing: .3px;
+        }
+
+        .question-badge .q-num {
+            font-size: 16px;
+            font-weight: 800;
+            color: #26324a;
+            font-variant-numeric: tabular-nums;
+        }
+
         @media(max-width:420px) {
             .card {
                 padding: 18px
@@ -359,34 +379,34 @@
             .result-grid {
                 gap: 7px
             }
+        }
 
-            .notice {
-                display: none;
-                margin: 10px auto 0;
-                padding: 8px 14px;
-                border-radius: 999px;
-                background: #e7f6ee;
-                color: var(--green);
-                font-size: 14px;
-                font-weight: 700;
-                width: fit-content;
-                animation: pop .25s ease-out
+        .notice {
+            display: none;
+            margin: 10px auto 0;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: #e7f6ee;
+            color: var(--green);
+            font-size: 14px;
+            font-weight: 700;
+            width: fit-content;
+            animation: pop .25s ease-out
+        }
+
+        .notice.show {
+            display: block
+        }
+
+        @keyframes pop {
+            from {
+                transform: scale(.85);
+                opacity: 0
             }
 
-            .notice.show {
-                display: block
-            }
-
-            @keyframes pop {
-                from {
-                    transform: scale(.85);
-                    opacity: 0
-                }
-
-                to {
-                    transform: scale(1);
-                    opacity: 1
-                }
+            to {
+                transform: scale(1);
+                opacity: 1
             }
         }
     </style>
@@ -410,8 +430,11 @@
             <button class="primary" id="start" type="button" style="width:100%;margin-top:10px">Start questions</button>
         </section>
         <section class="card" id="game" hidden>
-            <div class="stats"><span id="questionNumber">Question 1 of 5</span><span class="clock" id="clock"
-                    aria-label="Elapsed time">0.0 s</span></div>
+            <div class="stats">
+                <span class="question-badge"><span class="q-label">Question</span><span class="q-num"
+                        id="questionNumber">1 / 5</span></span>
+                <span class="clock" id="clock" aria-label="Elapsed time">0.0 s</span>
+            </div>
             <div id="progress" class="progress" aria-hidden="true"></div>
             <div class="equation" id="equation"></div>
             <form class="answer-form" id="answerForm" autocomplete="off"><input id="answer" type="text"
@@ -463,6 +486,21 @@
         const sorted = () => [...selected].sort((a, b) => a - b);
         const key = () => sorted().join(',');
         const seconds = t => `${t.toFixed(1)} s`;
+
+        function pauseTimer() {
+            if (ticker) {
+                elapsed += (performance.now() - startTime) / 1000;
+                clearInterval(ticker);
+                ticker = null;
+            }
+        }
+        function resumeTimer() {
+            startTime = performance.now();
+            ticker = setInterval(() => {
+                $('clock').textContent = seconds(elapsed + (performance.now() - startTime) / 1000);
+            }, 100);
+        }
+
         function save() {
             try {
                 localStorage.setItem(KEY, JSON.stringify({ selected: sorted(), history }));
@@ -520,12 +558,7 @@
             show('game');
             $('clock').textContent = seconds(0);
             renderQuestion();
-            startTime = performance.now();
-            ticker = setInterval(() => {
-                $('clock').textContent = seconds((performance.now() - startTime) / 1000);
-
-            }, 100);
-
+            resumeTimer();
         }
         function renderProgress() {
             $('progress').replaceChildren();
@@ -542,7 +575,7 @@
             locked = false;
             $('notice').classList.remove('show');
             const q = questions[index];
-            $('questionNumber').textContent = `Question ${index + 1} of ${Number.parseInt(document.getElementById("q_number").value)}`;
+            $('questionNumber').textContent = `${index + 1} / ${Number.parseInt(document.getElementById("q_number").value)}`;
             $('equation').textContent = `${q.a} × ${q.b} = ?`;
             $('answer').disabled = false;
             $('answer').value = '';
@@ -579,29 +612,30 @@
             const last = index === Number.parseInt(document.getElementById("q_number").value) - 1;
 
             if (correct) {
+                pauseTimer();
                 $('notice').textContent = last ? 'Correct! 🎉' : 'Correct! Moving to next question…';
                 $('notice').classList.add('show');
                 if (last) {
-                    elapsed = (performance.now() - startTime) / 1000;
-                    clearInterval(ticker);
                     $('clock').textContent = seconds(elapsed);
                     setTimeout(finish, 900);
                 } else {
-                    setTimeout(() => { index++; renderQuestion(); }, 900);
+                    setTimeout(() => { index++; renderQuestion(); resumeTimer(); }, 900);
                 }
                 $('next').hidden = true;
             } else {
+                pauseTimer();
                 // Stay on the question: show correction, re-enable input
                 $('notice').classList.remove('show');
-                locked = false;
-                $('answer').disabled = false;
-                $('check').disabled = false;
-                $('answer').value = '';
-                $('answer').focus();
+                locked = true;
+                $('answer').disabled = true;
+                $('check').disabled = true;
+                //$('answer').value = '';
+                
                 // remove the wrong answer from answers so it doesn't double-count
                 answers.pop();
                 renderProgress();
-                $('next').hidden = true;
+                $('next').hidden = false;
+                $('next').focus();
             }
         });
 
@@ -611,7 +645,7 @@
             else {
                 index++;
                 renderQuestion();
-
+                resumeTimer();
             }
         };
 
