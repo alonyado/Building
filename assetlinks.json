@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.alonyado.twa",
+        "sha256_cert_fingerprints": ["96:B0:CA:96:FC:4C:91:96:C9:3E:AC:72:D2:0E:AA:57:B7:34:B8:C7:D4:CE:09:F4:73:3A:BB:6B:99:FD:34:26"]
+      }
+    }]
