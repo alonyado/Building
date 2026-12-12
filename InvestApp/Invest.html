@@ -1,0 +1,490 @@
+<html>
+	<head>
+		<title>Invest App</title>
+		<!-- Plotly.js -->
+		<script src="jquery.min.js"></script>
+		<script src="papaparse.js"></script>
+		<script src="plotly-latest.min.js"></script>
+	</head>
+
+	<body>
+		<div>
+			<h3>Data Load</h3>
+			<form>
+			Local File <input type="file"></input> 
+			OR Search<input type="text" id="yahoo_search" name="yahoo" value="^GSPC"></input> <br />
+			
+			Invest time in years:<input type="number" id="invest_time" value="20"></input><br />
+			var in days\month(time unit):<input type="number" id="days_var" value="90"></input>
+			Sample Count:<input type="number" id="smp_count" value="500"></input> <br />
+			Date Column Number:<input type="number" id="date_field_num" value="0"></input>
+			Close Stock Rate Column Number :<input type="number" id="close_field_num" value="4"></input>
+			Take profit in percentage yearlly :<input type="number" id="profit_taker" value="0"></input>
+			<input type="button" onclick="calc_all();" value="Go"></input>
+			</form>
+		</div>
+		<a id="download_link" href="" target="_blank"></a>
+		<div id="status_row"></div>
+		<div id="myDiv" style="width: 800px; height: 600px;"></div> 
+		<script>
+			function get_results_from_yahoo() {
+				var query = $('#yahoo_search').val();
+				var url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + query + '?events=capitalGain%7Cdiv%7Csplit&formatted=true&includeAdjustedClose=true&interval=1d&period1=-1325583000&period2=1719079060&symbol=' + query + '&userYfid=true&lang=en-US&region=US';
+				 //const response = await fetch(url, { mode: 'no-cors'});
+  				 //const data = await response.text();
+  				 $('#download_link')[0].href = url;
+  				 $('#download_link')[0].text = 'Download ' + query;
+  				 $('#download_link')[0].download = 'file.json';
+  				 
+			}
+		
+			Array.prototype.isSorted = function() {
+  return (function(direction) {
+    return this.reduce(function(prev, next, i, arr) {
+      if (direction === undefined)
+        return (direction = prev <= next ? 1 : -1) || true;
+      else
+        return (direction + 1 ?
+          (arr[i-1] <= next) : 
+          (arr[i-1] >  next));
+    }) ? Number(direction) : false;
+  }).call(this);
+}
+
+			var series0 = {
+			 mode: 'lines+markers',
+			 x: ["2015-01", "2016-01"], 
+			y: [1.00, 1.20],
+			type: 'scatter',
+			error_y: {
+		      type: 'data',
+		      symmetric: false,
+		      array: [0.1, 0.2],
+      			arrayminus: [0.2, 0.4]
+			    },
+			
+			};
+			var data = [ series0 ]; 
+			var layout = { 
+			  title:'profit for investment in stock for starting time', 
+			 xaxis: { title : 'start invest time'}, 
+			 yaxis: { title: 'profit gain (precentage per year) geometic mean' }, 
+			 height: 800, 
+			    width: 1200 
+			 }; 			
+
+			Plotly.newPlot('myDiv', data, layout, { displaylogo: false});
+
+		function fetch_vector(data, col_num, has_header) {
+			var arr = [];
+			var st = 0;
+			if (has_header) {
+				st = 1;
+			}
+			for (var i=st; i < data.length; ++i) {
+				arr.push(data[i][col_num]);
+			}
+			return arr;
+		}
+
+		function to_number(v) {
+			var a = [];
+			for (var i=0; i < v.length; ++i) {
+				a.push(Number(v[i]));
+			}
+			return a;
+		}
+
+		function to_date(v) {
+			var date_format = 'YYYYMMDD';
+			var a = [];
+			var is_md_format = false;
+			for (var i=0; i < v.length; ++i) {
+				var tokens = v[i].split(/[-\/]/g);
+				var tmp = Number( v[i].replace(/[-\/]/g, ''));
+				if (tokens.length!=3) {
+					$('#status_row').html($('#status_row').html() + "<br />Date Format Error. Got:" + v[i]);
+					return [];
+				}
+				if (tokens[0].length == 4) {
+				// This is YYYYMMDD
+					a.push( tmp );
+				}
+				else {
+					// THIS DDMMYYYY
+					date_format = 'DDMMYYYY';
+					if (parseInt(tokens[1])>12) {
+						is_md_format = true; //MMDDYYYY
+						break;
+					}
+					if (tokens[2].length == 2) {
+						date_format = 'DDMMYY';
+						var year_val = parseInt(tokens[2]);
+						if (year_val<30) {
+							year_val = 2000+year_val;
+						}
+						else {
+							year_val = 1900+year_val;
+						}
+						a.push(year_val*10000 + 100*parseInt(tokens[1]) + parseInt(tokens[0]) );
+					}
+					else {
+						a.push( parseInt(tokens[2])*10000 + 100*parseInt(tokens[1]) + parseInt(tokens[0]) );
+					}
+				}
+				
+			}
+			if (is_md_format) {
+				date_format = 'MMDDYYYY';
+				a = [];
+				for (var i=0; i < v.length; ++i) {
+					var tokens = v[i].split(/[-\/]/g);
+					var tmp = Number( v[i].replace(/[-\/]/g, ''));
+					if (tokens.length!=3) {
+						$('#status_row').html($('#status_row').html() + "<br />Date Format Error. Got:" + v[i]);
+						return [];
+					}
+					if (tokens[2].length == 2) {
+						date_format = 'MMDDYY';
+						var year_val = parseInt(tokens[2]);
+						if (year_val<30) {
+							year_val = 2000+year_val;
+						}
+						else {
+							year_val = 1900+year_val;
+						}
+						a.push(year_val*10000 + 100*parseInt(tokens[0]) + parseInt(tokens[1]) );
+					}
+					else {
+						a.push( parseInt(tokens[2])*10000 + 100*parseInt(tokens[0]) + parseInt(tokens[1]) );
+					}
+				
+				}
+			}
+			$('#status_row').html($('#status_row').html() + "<br />Date Format " + date_format);
+			return a;
+		}		
+
+		function truncate_nans(y) {
+			//truncate from start and end
+			var start_pos = 0;
+			var end_pos = y.length-1;
+			while (start_pos < y.length && isNaN(y[start_pos])) {
+				start_pos += 1;
+			}
+			while (end_pos > 0 && isNaN(y[end_pos])) {
+				end_pos -= 1;
+			}
+			//y = y.slice(start_pos, end_pos+1);
+			
+			return [start_pos,end_pos];
+		}
+
+		function parseDate(dt) {
+			var year = Math.floor(dt / 10000);
+			var month = Math.floor((dt - year* 10000) / 100) - 1;
+			var d = dt % 100;
+			return new Date(year, month, d);
+		}
+
+		function proccess_series(vec_time, vec_val) {
+			var invest_time = Number($('#invest_time').val()); //Get from input
+			var variable_time_len = Number($('#days_var').val()); //Get From input default 100
+			var sample_size = Number($('#smp_count').val()); //Get From input default 1000
+			
+			var profit_col = Number($('#profit_taker').val());	
+			profit_col = (profit_col / 100 / 12); //Profit per month to pull
+		
+			//for each day test end_date from years
+			var cal_day_diff = (parseDate(vec_time[vec_time.length-1]) - parseDate(vec_time[0]) ) / (1000 * 60 * 60 * 24);
+			var days_in_year = Math.round(365 * (vec_time.length / cal_day_diff ));
+
+			var end_date_parsed = parseDate(vec_time[vec_time.length-1]);
+			var start_date_parsed = parseDate(vec_time[0]);
+			var cal_month_count = 12*(end_date_parsed.getFullYear()-start_date_parsed.getFullYear()) + end_date_parsed.getMonth() - start_date_parsed.getMonth();
+			var days_in_month = Math.round((vec_time.length / cal_month_count ));
+			//calc work days in year:
+
+			var end_buff = invest_time*days_in_year;
+			if (vec_val.length < end_buff) {
+				var data_len = Math.floor(vec_val.length/365.0);
+				$('#status_row').html($('#status_row').html() + "<br />" + "Not enough time - max peroid is: " + data_len);
+				return [],[];
+			}
+			
+			var mean_vec = [];
+			var low_vec = [];
+			var high_vec = [];
+			var st_time =  performance.now();
+			for (var i=0; i < vec_val.length - end_buff; ++i) {
+				var all_samples = [];
+				var ss = 0.0;
+				for (var s = 0; s < sample_size; ++s) {
+					var begin_diff = Math.floor(Math.random() * variable_time_len * 2);
+					var end_diff = Math.floor(Math.random() * variable_time_len * 2);
+					begin_diff -= variable_time_len;
+					end_diff -= variable_time_len;
+					var sel_start = i + begin_diff;
+					if (sel_start < 0) {
+						sel_start = 0;
+					}
+					var sel_end = i + end_buff + end_diff;
+					if (sel_end >= vec_val.length) {
+						sel_end = vec_val.length -1;
+					}
+					if (isNaN(vec_val[sel_end]) || isNaN(vec_val[sel_start])) {
+						continue;
+					}
+					if (profit_col == 0) {
+					    all_samples.push( 100 * ( Math.pow( vec_val[sel_end] / vec_val[sel_start], 1.0 / invest_time) - 1));
+					}
+					else {
+						// Need to simulate month by month:
+						var sum_val = 1;
+						for (var kk=sel_start; kk<sel_end; kk+=days_in_month) {
+							var profit_in_month = vec_val[kk+days_in_month] / vec_val[kk];
+							sum_val = sum_val*profit_in_month - profit_col;
+							if (sum_val<0) {
+                                 sum_val = 0;
+                            }
+						}
+						all_samples.push(100*(Math.pow( sum_val, 1.0 / invest_time )- 1));
+					}
+					ss += all_samples[all_samples.length-1];
+				}
+				//get measures for this time point: mean, prctile 95
+				if (all_samples.length ==0) {
+					mean_vec.push(NaN);
+					low_vec.push(NaN);
+					high_vec.push(NaN);
+					continue;
+				}
+				mean_vec.push(ss / all_samples.length);
+				all_samples.sort(function(a,b){return a - b});
+				low_vec.push(all_samples[Math.floor(all_samples.length * 0.05)]);
+				high_vec.push(all_samples[Math.floor(all_samples.length * 0.95)]);
+			}
+			
+			//down sample vector to month resolution by taking mean or median value for each month:
+			
+			var final_vals = [];
+			var final_times = [];
+			var final_low = [];
+			var final_high = [];
+			var last_date = Math.floor(vec_time[0] / 100);
+			var start_buffer = 0;
+			var ss = 0;
+			var ss_l = 0;
+			var ss_h = 0;
+			var cnt = 0;
+			for (var i=0; i < vec_time.length; ++i) {
+				if (Math.floor(vec_time[i] / 100) != last_date) {
+					//flush buffer: from start_buffer to i not included
+					var tm = (Math.floor(last_date/ 100)).toString() + "-";
+					if (last_date % 100 < 10) {
+						tm += "0" + (last_date % 100).toString();
+					}
+					else {
+						tm += (last_date % 100).toString();
+					}
+					final_times.push(tm);
+					final_vals.push(ss/cnt);
+					final_low.push(ss_l/cnt);
+					final_high.push(ss_h/cnt);
+					start_buffer = i;
+					ss = 0;
+					cnt = 0;
+					ss_l = 0;
+					ss_h = 0;
+					last_date = Math.floor(vec_time[i] / 100);
+				}
+				ss += mean_vec[i];
+				ss_l += low_vec[i];
+				ss_h += high_vec[i];
+				cnt += 1;
+			}
+			//flush buffer:
+			var tm = (Math.floor(last_date/ 100)).toString() + "-";
+					if (last_date % 100 < 10) {
+						tm += "0" + (last_date % 100).toString();
+					}
+					else {
+						tm += (last_date % 100).toString();
+					}
+			final_times.push(tm);
+			final_vals.push(ss/cnt);
+			final_low.push(ss_l/cnt);
+			final_high.push(ss_h/cnt);
+			
+			var ed_time =  performance.now();
+			console.log("Call took " + Math.round((ed_time - st_time)/1000) + " seconds.");
+			$('#status_row').html($('#status_row').html() + "<br />took " +  (Math.round((ed_time - st_time)/1000)).toString() + " seconds.");
+			var final_obj = [final_times, final_vals, final_low, final_high];
+			return final_obj
+		}
+
+		function update_graph(vec_time, vec_val) {
+			final_obj = proccess_series(vec_time, vec_val);
+			vec_time = final_obj[0];
+			vec_val = final_obj[1];
+			low_vec = final_obj[2];
+			high_vec = final_obj[3];
+			poses = truncate_nans(vec_val);
+			start_p = poses[0];
+			end_p = poses[1];
+			vec_time = vec_time.slice(start_p, end_p +1);
+			vec_val = vec_val.slice(start_p, end_p +1);
+			low_vec = low_vec.slice(start_p, end_p +1);
+			high_vec = high_vec.slice(start_p, end_p +1);
+
+			series0.y = vec_val;
+			series0.x = vec_time;
+			var diff_h = [];
+			var diff_l = [];
+			for (var i=0; i<high_vec.length; ++i) {
+				diff_h.push( high_vec[i] - vec_val[i] );
+				diff_l.push( vec_val[i] - low_vec[i] );
+			}
+			series0.error_y.array = diff_h;
+			series0.error_y.arrayminus = diff_l;
+
+			var data = [ series0 ]; 
+			Plotly.purge('myDiv');
+			Plotly.newPlot('myDiv', data, layout);
+		}		
+		function handle_json(results, file) {
+			$('#status_row').html("start json_loading " + file.name);
+			file.text().then(result => {
+			var js = JSON.parse(result);
+			var times = js.chart.result[0].timestamp;
+			var values = js.chart.result[0].indicators.quote[0].close;
+			var time_vec = [];
+			var val_vec = [];
+			for (var i=0; i< times.length; ++i) {
+				time_vec.push( parseInt(new Date(times[i]*1000).toISOString().substr(0,10).replaceAll('-','')) );
+			}
+			for (var i=0; i< values.length; ++i) {
+				val_vec.push( Number(values[i]) );
+			}
+			//
+    			if (time_vec.length ==0 || time_vec.length != val_vec.length) {
+    				$('#status_row').html("Error in json_loading " + file.name + " not same size or 0");
+				return ;
+			}
+			//console.log("Parsing complete:", time_vec, val_vec);
+			var srt = time_vec.isSorted();
+			if (srt == 0) {
+				alert('time not sorted not supported right now');
+				return ;
+			}
+			else if (srt < 0) {
+				val_vec.reverse();
+				time_vec.reverse();
+			}
+			
+			$('#status_row').html("success json_loading " + file.name);
+			update_graph(time_vec, val_vec);
+			
+  })
+  .catch(error => {
+    console.log(error);  // This will output: 'Promise is broken'
+    $('#status_row').html(error);
+  });
+		}
+		function handle_csv(results, file) {
+			if  (file.name.endsWith('.json')) {
+				handle_json(results, file);
+				return;
+			}  
+			//console.log("Parsing complete:", results, file);
+			var contain_header = true;
+			var time_col = Number($('#date_field_num').val());
+			var val_col = Number($('#close_field_num').val());	
+				
+
+			$('#status_row').html("Success is loading " + file.name);
+			var d = results.data;
+			
+			if (contain_header) {
+				var header = d[0];
+				$('#status_row').html($('#status_row').html() + ": " + header[time_col] + ", " + header[val_col]);
+			}
+			var time_vec = fetch_vector(d, time_col, contain_header);
+			var val_vec = fetch_vector(d, val_col, contain_header);
+			val_vec = to_number(val_vec);
+			time_vec = to_date(time_vec);
+			if (time_vec.length ==0) {
+				return ;
+			}
+			//console.log("Parsing complete:", time_vec, val_vec);
+			var srt = time_vec.isSorted();
+			if (srt == 0) {
+				alert('time not sorted not supported right now');
+				return ;
+			}
+			else if (srt < 0) {
+				val_vec.reverse();
+				time_vec.reverse();
+			}
+			
+			
+			update_graph(time_vec, val_vec);
+		}
+
+			function calc_all() {
+				var query = $('#yahoo_search').val();
+				if (query.length > 0 && $('input[type=file]')[0].files.length == 0) {
+ 					get_results_from_yahoo();
+ 				}
+ 				else {
+					load_local_file();
+				}
+			}
+			function load_local_file() {
+			$('input[type=file]').parse({
+	config: {
+		delimiter: "",	// auto-detect
+		newline: "",	// auto-detect
+		quoteChar: '"',
+		header: false,
+		dynamicTyping: false,
+		preview: 0,
+		encoding: "",
+		worker: false,
+		comments: false,
+		step: undefined,
+		complete: handle_csv,
+		error: undefined,
+		download: false,
+		skipEmptyLines: true,
+		chunk: undefined,
+		fastMode: undefined,
+		beforeFirstChunk: undefined,
+		withCredentials: undefined
+	},
+	before: function(file, inputElem)
+	{
+		// executed before parsing each file begins;
+		// what you return here controls the flow
+	},
+	error: function(err, file, inputElem, reason)
+	{
+		// executed if an error occurs while loading the file,
+		// or if before callback aborted for some reason
+		$('#status_row').html("Error");
+	},
+	complete: function()
+	{
+		// executed after all files are complete
+		//$('#status_row').html("Success");
+	}
+});
+
+}
+		</script>
+
+		
+
+	</body>
+</html>
+
