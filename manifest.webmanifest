@@ -1,0 +1,15 @@
+{
+  "name": "Multiplication Club",
+  "short_name": "Mult. Club",
+  "description": "Practice multiplication tables with a little better every time.",
+  "start_url": "./multiplication_game.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f0f5fc",
+  "theme_color": "#465cc8",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
